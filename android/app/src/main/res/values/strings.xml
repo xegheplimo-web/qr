@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">VietQR Generator</string>
+    <string name="title_activity_main">VietQR Generator</string>
+    <string name="package_name">com.vietqr.generator</string>
+    <string name="custom_url_scheme">com.vietqr.generator</string>
+</resources>

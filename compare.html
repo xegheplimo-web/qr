@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VietQR Compare - So sanh voi API chinh thuc</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', sans-serif; background: #f5f7fa; padding: 20px; }
+.container { max-width: 1000px; margin: 0 auto; }
+h1 { text-align: center; color: #2d3748; margin-bottom: 10px; }
+.subtitle { text-align: center; color: #718096; margin-bottom: 30px; font-size: 14px; }
+
+.input-section { background: white; padding: 25px; border-radius: 16px; margin-bottom: 25px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+.form-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 15px; }
+.form-group label { display: block; margin-bottom: 6px; color: #4a5568; font-weight: 600; font-size: 13px; }
+.form-group input { width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 14px; }
+.btn { width: 100%; padding: 14px; background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; }
+
+.result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
+.result-box { background: white; padding: 25px; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+.result-box h2 { font-size: 16px; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #e2e8f0; }
+.result-box.official h2 { color: #38a169; border-color: #38a169; }
+.result-box.yours h2 { color: #667eea; border-color: #667eea; }
+.qr-img { text-align: center; margin: 15px 0; }
+.qr-img img { max-width: 200px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+.raw-data { background: #f7fafc; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 10px; word-break: break-all; border: 1px solid #e2e8f0; margin: 10px 0; max-height: 100px; overflow-y: auto; }
+
+.status { text-align: center; padding: 12px; border-radius: 10px; font-weight: 700; margin-top: 15px; }
+.status.match { background: #c6f6d5; color: #22543d; }
+.status.diff { background: #fed7d7; color: #742a2a; }
+
+.instruction { background: #fffbeb; padding: 15px; border-radius: 10px; margin-top: 20px; border-left: 4px solid #f6ad55; }
+.instruction h3 { color: #744210; margin-bottom: 8px; font-size: 14px; }
+.instruction p { color: #975a16; font-size: 13px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="container">
+    <h1>🔍 VietQR Compare</h1>
+    <p class="subtitle">So sanh QR cua ban voi API VietQR chinh thuc</p>
+
+    <div class="input-section">
+        <div class="form-row">
+            <div class="form-group">
+                <label>Ngan hang (code)</label>
+                <input type="text" id="bankCode" value="ACB" placeholder="VD: ACB">
+            </div>
+            <div class="form-group">
+                <label>So tai khoan</label>
+                <input type="text" id="accountNo" value="" placeholder="Nhap so tai khoan">
+            </div>
+            <div class="form-group">
+                <label>So tien</label>
+                <input type="text" id="amount" value="10000" placeholder="VD: 10000">
+            </div>
+            <div class="form-group">
+                <label>Noi dung</label>
+                <input type="text" id="info" value="" placeholder="VD: Chuyen tien">
+            </div>
+        </div>
+        <button class="btn" onclick="generateCompare()">🔍 Tao va so sanh</button>
+    </div>
+
+    <div class="result-grid" id="results"></div>
+
+    <div class="instruction">
+        <h3>📱 Huong dan kiem tra</h3>
+        <p>1. Quet CA HAI ma QR bang app ngan hang<br>
+        2. Xem ma nao tu dien day du thong tin (Ngan hang, STK, So tien, Noi dung)<br>
+        3. Ma nao KHONG tu dien = co van de dinh dang<br>
+        4. Chup man hinh ket qua gui lai de toi phan tich</p>
+    </div>
+</div>
+
+<script>
+// Generate using our algorithm (fixed version matching PHP library)
+function buildVietQR(bankBin, accountNo, amount, info) {
+    const generateCRC = (str) => {
+        let crc = 0xFFFF;
+        for (let i = 0; i < str.length; i++) {
+            crc ^= str.charCodeAt(i) << 8;
+            for (let j = 0; j < 8; j++) {
+                crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+                crc &= 0xFFFF;
+            }
+        }
+        return crc.toString(16).toUpperCase().padStart(4, '0');
+    };
+
+    const appId = '00' + '10' + 'A000000727';
+    const consumerContent = '00' + bankBin.length.toString().padStart(2,'0') + bankBin +
+                            '01' + accountNo.length.toString().padStart(2,'0') + accountNo;
+    const consumerField = '01' + consumerContent.length.toString().padStart(2,'0') + consumerContent;
+    const serviceField = '02' + '08' + 'QRIBFTTA';
+    const merchantAccInfo = appId + consumerField + serviceField;
+    const merchantAcc = '38' + merchantAccInfo.length.toString().padStart(2,'0') + merchantAccInfo;
+
+    let payload = '000201';
+    payload += info ? '010212' : '010211';
+    payload += merchantAcc;
+    payload += '5303704';
+    if (amount && parseInt(amount) > 0) {
+        const amtStr = amount.toString();
+        payload += '54' + amtStr.length.toString().padStart(2,'0') + amtStr;
+    }
+    payload += '5802VN';
+    if (info && info.length > 0) {
+        const purposeField = '08' + info.length.toString().padStart(2,'0') + info;
+        const addDataLen = purposeField.length.toString().padStart(2,'0');
+        payload += '62' + addDataLen + purposeField;
+    }
+    const crc = generateCRC(payload + '6304');
+    return payload + '6304' + crc;
+}
+
+// Bank BIN mapping
+const bankMap = {
+    'ACB': '970416', 'VCB': '970436', 'BIDV': '970418', 'VTB': '970415',
+    'AGR': '970405', 'TCB': '970407', 'MB': '970422', 'VPB': '970432',
+    'STB': '970403', 'HDB': '970437', 'TPB': '970423', 'VIB': '970441',
+    'SHB': '970443', 'SCB': '970429', 'MSB': '970426', 'EIB': '970431',
+    'OCB': '970448', 'SEAB': '970440', 'LPB': '970449', 'CAKE': '546034',
+    'TIMO': '963388'
+};
+
+function generateCompare() {
+    const code = document.getElementById('bankCode').value.toUpperCase();
+    const acc = document.getElementById('accountNo').value;
+    const amt = document.getElementById('amount').value;
+    const info = document.getElementById('info').value;
+    const bin = bankMap[code] || code;
+
+    const ours = buildVietQR(bin, acc, amt, info);
+
+    // Official VietQR API format: https://img.vietqr.io/image/{bank}-{account}-{template}.png?amount={amount}&addInfo={info}
+    const officialQR = `https://img.vietqr.io/image/${code}-${acc}-compact2.png${amt ? '?amount=' + amt : ''}${info ? (amt ? '&' : '?') + 'addInfo=' + encodeURIComponent(info) : ''}`;
+
+    const results = document.getElementById('results');
+    results.innerHTML = `
+        <div class="result-box official">
+            <h2>🏛️ API VietQR Chinh Thuc</h2>
+            <div class="raw-data">URL: ${officialQR}</div>
+            <div class="qr-img">
+                <img src="${officialQR}" alt="Official VietQR" onerror="this.parentElement.innerHTML='<p style=\'color:#e53e3e\'>❌ Khong the tai tu API</p>'">
+            </div>
+            <p style="text-align:center;color:#718096;font-size:12px;margin-top:10px">Nguon: img.vietqr.io</p>
+        </div>
+        <div class="result-box yours">
+            <h2>💻 UI Cua Ban</h2>
+            <div class="raw-data">${ours}</div>
+            <div class="qr-img">
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(ours)}" alt="Your QR">
+            </div>
+            <p style="text-align:center;color:#718096;font-size:12px;margin-top:10px">Nguon: QRServer API</p>
+        </div>
+    `;
+}
+
+// Auto generate on load
+window.onload = generateCompare;
+</script>
+</body>
+</html>

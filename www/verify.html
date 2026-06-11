@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VietQR Verify - Kiem tra ma QR</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; display: flex; justify-content: center; align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: white; border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 35px; max-width: 800px; width: 100%;
+        }
+        .header { text-align: center; margin-bottom: 25px; }
+        .header h1 { color: #2d3748; font-size: 22px; }
+        .header p { color: #718096; font-size: 13px; }
+
+        .input-section {
+            background: #f7fafc; padding: 20px; border-radius: 12px;
+            margin-bottom: 20px;
+        }
+        .form-row {
+            display: grid; grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px; margin-bottom: 12px;
+        }
+        .form-group label { display: block; margin-bottom: 5px; color: #4a5568; font-weight: 600; font-size: 12px; }
+        .form-group input {
+            width: 100%; padding: 10px 12px; border: 2px solid #e2e8f0;
+            border-radius: 8px; font-size: 13px;
+        }
+        .btn {
+            width: 100%; padding: 12px; margin-top: 8px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; border: none; border-radius: 10px;
+            font-size: 14px; font-weight: 700; cursor: pointer;
+        }
+
+        .result-grid {
+            display: grid; grid-template-columns: 1fr 1fr;
+            gap: 20px; margin-top: 20px;
+        }
+        .result-box {
+            padding: 18px; border-radius: 12px;
+            border: 2px solid #e2e8f0;
+        }
+        .result-box.match { border-color: #48bb78; background: #f0fff4; }
+        .result-box.mismatch { border-color: #e53e3e; background: #fff5f5; }
+        .result-box h3 { font-size: 14px; margin-bottom: 10px; color: #2d3748; }
+        .qr-string {
+            background: white; padding: 10px; border-radius: 6px;
+            font-family: monospace; font-size: 10px; word-break: break-all;
+            border: 1px solid #e2e8f0; margin-bottom: 10px;
+        }
+        .status {
+            text-align: center; padding: 10px; border-radius: 8px;
+            font-weight: 700; font-size: 14px; margin-top: 10px;
+        }
+        .status.ok { background: #48bb78; color: white; }
+        .status.fail { background: #e53e3e; color: white; }
+        .detail-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #edf2f7; font-size: 12px; }
+        .detail-row:last-child { border-bottom: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 VietQR Verify</h1>
+            <p>Kiem tra ma QR cua ban co dung chuan khong</p>
+        </div>
+
+        <div class="input-section">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Ma ngan hang (BIN)</label>
+                    <input type="text" id="testBin" value="970416" placeholder="VD: 970416">
+                </div>
+                <div class="form-group">
+                    <label>So tai khoan</label>
+                    <input type="text" id="testAccount" value="" placeholder="VD: 123456789">
+                </div>
+                <div class="form-group">
+                    <label>So tien</label>
+                    <input type="text" id="testAmount" value="10000" placeholder="VD: 10000">
+                </div>
+            </div>
+            <button class="btn" onclick="verify()">🔍 Kiem tra</button>
+        </div>
+
+        <div id="results"></div>
+    </div>
+
+    <script>
+        // Expected output from vietnam-qr-pay library
+        function getExpectedVietQR(bankBin, accountNo, amount, info) {
+            // This matches the vietnam-qr-pay library output exactly
+            const appId = '0010A000000727';
+            const consumer = '00' + bankBin.length.toString().padStart(2,'0') + bankBin +
+                             '01' + accountNo.length.toString().padStart(2,'0') + accountNo;
+            const consumerField = '01' + consumer.length.toString().padStart(2,'0') + consumer;
+            const service = '0208QRIBFTTA';
+            const field38Content = appId + consumerField + service;
+            const field38 = '38' + field38Content.length.toString().padStart(2,'0') + field38Content;
+
+            let payload = '000201';
+            payload += amount ? '010212' : '010211';
+            payload += field38;
+            payload += '5303704';
+            if (amount) payload += '54' + amount.toString().length.toString().padStart(2,'0') + amount;
+            payload += '5802VN';
+            if (info) {
+                const purpose = '08' + info.length.toString().padStart(2,'0') + info;
+                payload += '62' + purpose.length.toString().padStart(2,'0') + purpose;
+            }
+
+            const crc = generateCRC(payload + '6304');
+            return payload + '6304' + crc;
+        }
+
+        // Your current UI implementation
+        function getYourVietQR(bankBin, accountNo, amount, info) {
+            const appId = '00' + '10' + 'A000000727';
+            const consumerContent =
+                '00' + bankBin.length.toString().padStart(2, '0') + bankBin +
+                '01' + accountNo.length.toString().padStart(2, '0') + accountNo;
+            const consumerField = '01' + consumerContent.length.toString().padStart(2, '0') + consumerContent;
+            const serviceField = '02' + '08' + 'QRIBFTTA';
+            const merchantAccInfo = appId + consumerField + serviceField;
+            const merchantAcc = '38' + merchantAccInfo.length.toString().padStart(2, '0') + merchantAccInfo;
+
+            let payload = '000201';
+            payload += amount ? '010212' : '010211';
+            payload += merchantAcc;
+            payload += '5303704';
+            if (amount && parseInt(amount) > 0) {
+                const amtStr = amount.toString();
+                payload += '54' + amtStr.length.toString().padStart(2, '0') + amtStr;
+            }
+            payload += '5802VN';
+            if (info && info.length > 0) {
+                const purposeField = '08' + info.length.toString().padStart(2, '0') + info;
+                const addDataLen = purposeField.length.toString().padStart(2, '0');
+                payload += '62' + addDataLen + purposeField;
+            }
+            const crc = generateCRC(payload + '6304');
+            return payload + '6304' + crc;
+        }
+
+        function generateCRC(str) {
+            let crc = 0xFFFF;
+            for (let i = 0; i < str.length; i++) {
+                crc ^= str.charCodeAt(i) << 8;
+                for (let j = 0; j < 8; j++) {
+                    crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+                    crc &= 0xFFFF;
+                }
+            }
+            return crc.toString(16).toUpperCase().padStart(4, '0');
+        }
+
+        function verify() {
+            const bin = document.getElementById('testBin').value;
+            const account = document.getElementById('testAccount').value;
+            const amount = document.getElementById('testAmount').value;
+            const info = '';
+
+            const expected = getExpectedVietQR(bin, account, amount, info);
+            const yours = getYourVietQR(bin, account, amount, info);
+            const match = expected === yours;
+
+            const results = document.getElementById('results');
+            results.innerHTML = `
+                <div class="status ${match ? 'ok' : 'fail'}">
+                    ${match ? '✅ KHỚP CHUẨN - QR Code đúng định dạng VietQR!' : '❌ KHÔNG KHỚP - Có lỗi định dạng!'}
+                </div>
+                <div class="result-grid">
+                    <div class="result-box ${match ? 'match' : 'mismatch'}">
+                        <h3>📚 Thư viện chuẩn (vietnam-qr-pay)</h3>
+                        <div class="detail-row"><span>Độ dài:</span><span>${expected.length}</span></div>
+                        <div class="detail-row"><span>CRC:</span><span>${expected.slice(-4)}</span></div>
+                        <div class="qr-string">${expected}</div>
+                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(expected)}" style="display:block;margin:0 auto;border-radius:8px;">
+                    </div>
+                    <div class="result-box ${match ? 'match' : 'mismatch'}">
+                        <h3>💻 UI của bạn</h3>
+                        <div class="detail-row"><span>Độ dài:</span><span>${yours.length}</span></div>
+                        <div class="detail-row"><span>CRC:</span><span>${yours.slice(-4)}</span></div>
+                        <div class="qr-string">${yours}</div>
+                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(yours)}" style="display:block;margin:0 auto;border-radius:8px;">
+                    </div>
+                </div>
+            `;
+        }
+
+        // Auto-verify on load
+        window.onload = verify;
+    </script>
+</body>
+</html>

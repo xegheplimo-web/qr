@@ -1,70 +1,56 @@
-# Introduction 
+# 🇻🇳 VietQR Generator
 
-Extension to generate Text according to VietQR Specification via account.
+Tạo mã QR chuyển khoản ngân hàng Việt Nam nhanh chóng.
 
-# Import lib
-```json
-{
-  "require":{
-    "tttran/viet_qr_generator": "v0.6"
-  }
-}
+## 🚀 Khởi động nhanh
 
+### Cách 1: Click đúp file `start.bat`
 ```
-# Examples
-##Generate with amount
-```php
-use tttran\viet_qr_generator\Generator;
-
-        $gen = Generator()::create()
-            ->bankId("VCB") // BankId, bankname
-            ->accountNo("111111")// Account number
-            ->amount(10000)// Money
-            ->info("toto") // Ref
-            ->generate();
-        echo $gen; // Print text to generate QR Code
+start.bat
 ```
 
+### Cách 2: Mở trực tiếp file `index.html`
 
-## Generate permanently bank transfer
-```php
-use tttran\viet_qr_generator\Generator;
-
-        $gen = Generator()::create()
-            ->bankId("VCB") // BankId, bankname
-            ->accountNo("111111")// Account number
-            ->generate();
-        echo $gen; // Print text to generate QR Code
+### Cách 3: Dùng PHP (nếu cần)
+```bash
+php example.php
 ```
 
+## 📋 Hướng dẫn sử dụng
 
-## Generate base64 image
-```php
-use tttran\viet_qr_generator\Generator;
+1. **Chọn ngân hàng** - Click vào logo ngân hàng hoặc tìm kiếm
+2. **Nhập số tài khoản** - Số TK của người nhận
+3. **Nhập số tiền** - Định dạng: `10.000.000` (tùy chọn)
+4. **Nhập nội dung** - VD: `Chuyen tien` (tùy chọn)
+5. **Click "Tạo VietQR"** - Tạo mã QR
 
-        $gen = Generator()::create()
-            ->bankId("VCB") // BankId, bankname
-            ->accountNo("111111")// Account number
-            ->amount(10000)// Money
-            ->info("toto") // Ref
-            ->returnText(false) // if true, return text. If false, return image in base64
-            ->generate();
-        $result = json_decode($gen->generate()); // Print text to generate QR Code
-        echo $result->data; // image in base64
+## 🏦 Hỗ trợ 65 ngân hàng
+
+- Vietcombank, BIDV, VietinBank, Agribank
+- Techcombank, ACB, MB Bank, VPBank
+- Sacombank, HDBank, TPBank, VIB
+- MoMo, CAKE, Timo, ViettelMoney
+- Và 50+ ngân hàng khác
+
+## 📁 Cấu trúc thư mục
+
+```
+vietqr-generator/
+├── index.html      # Giao diện web chính
+├── example.php     # Ví dụ PHP
+├── start.bat       # File khởi động Windows
+├── composer.json   # Dependencies PHP
+└── vendor/         # Thư viện PHP
 ```
 
-# Ref:
+## 📝 Lưu ý
 
-Functions
+- API VietQR chính thức: https://api.vietqr.io
+- Logo CDN: https://cdn.vietqr.io/img/
+- QR Code được tạo theo chuẩn EMVCo
 
-| Field | Type of parameters | Meaning |
-| --- | --- | --- |
-| bankId | String | Bank ID |
-| accountNo| String |  Bank Account
-| amount | number with only one dot or not | Amount to transfer. 1000. or 1000
-| info | String |  Ref |
-| returnText | bool | return text if true. Otherwise, return base 64
-|  size | integer | size of QR in pixel |
-| margin | integer | margin of QR |
-| logoPath | String | Path to logo in the center of image |
-| isCard | bool | True when bank transfer via card no. False via account no. Default: false |
+## 🎯 Yêu cầu
+
+- Windows 7/8/10/11
+- Trình duyệt web (Chrome, Edge, Firefox)
+- Kết nối Internet (để tải logo và tạo QR)
